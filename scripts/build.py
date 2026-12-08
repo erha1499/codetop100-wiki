@@ -239,6 +239,33 @@ def render_markdown(md, heading_attrs=None):
     return "\n".join(out)
 
 
+SECTION_CLASS = {"思路": "idea", "易错点": "pitfall", "代码": "code-sec"}
+COMPLEXITY = re.compile(r"\n?<p><strong>复杂度</strong>[：:]\s*(.*?)</p>")
+
+
+def render_note(md):
+    """题目笔记：每个 `## 标题` 包成一个 <section>，复杂度挪到思路末尾。"""
+    body = render_markdown(md)
+    cx = COMPLEXITY.search(body)
+    if cx:
+        body = body[:cx.start()] + body[cx.end():]
+    out = []
+    for part in re.split(r"(?=<h2>)", body):
+        m = re.match(r"<h2>(.*?)</h2>", part)
+        if not m:
+            if part.strip():
+                out.append(part)
+            continue
+        cls = SECTION_CLASS.get(m[1], "")
+        if cls == "idea" and cx:
+            part += f'\n<p class="cx">{cx[1]}</p>'
+            cx = None
+        out.append(f'<section class="{cls}">{part}</section>')
+    if cx:
+        out.append(f'<p class="cx">{cx[1]}</p>')
+    return "\n".join(out)
+
+
 # ---------------------------------------------------------------- 数据
 
 def load_problems():
@@ -362,7 +389,7 @@ def main():
         "problems": [
             {k: p[k] for k in ("key", "rank", "id", "title", "difficulty", "tags",
                                "freq", "link", "desc", "libs")}
-            | {"html": render_markdown(p["body"])}
+            | {"html": render_note(p["body"])}
             for p in problems
         ],
         "libs": {
